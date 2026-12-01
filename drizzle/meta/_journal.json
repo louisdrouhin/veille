@@ -134,6 +134,13 @@
       "when": 1795702670356,
       "tag": "0018_settings_names",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796114062148,
+      "tag": "0019_source_notifications",
+      "breakpoints": true
     }
   ]
 }

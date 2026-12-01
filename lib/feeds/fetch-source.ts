@@ -1,6 +1,6 @@
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { sources, topics, type Source } from "@/lib/db/schema";
+import { forums, sourcePushQueue, sources, topics, type Source } from "@/lib/db/schema";
 import { knownReprises } from "@/lib/merge/fusion";
 import { storeFeedArticles } from "@/lib/reader/store";
 import { htmlTextLength, sanitizeArticleHtml } from "@/lib/reader/sanitize";
@@ -119,6 +119,8 @@ export async function fetchSource(
         .returning({ id: topics.id, normalizedUrl: topics.normalizedUrl });
       inserted = rows.length;
       await storeFeedArticles(db, feedArticles(entries, rows), now);
+      // « Me notifier » (3.6): only what arrives while it is on, never the backlog of a first import.
+      if (!firstImport && rows.length) await queueForPush(db, source.id, entries, rows);
     }
 
     await markSuccess(db, source.id, now, { etag: result.etag, lastModified: result.lastModified });
@@ -129,6 +131,21 @@ export async function fetchSource(
     const paused = await markFailure(db, source.id, now, message);
     return { status: "error", error: message, paused };
   }
+}
+
+/** The topics just created, queued for a notification when their source (or its forum) is followed. */
+async function queueForPush(db: Db, sourceId: number, entries: FeedEntry[], created: { id: number; normalizedUrl: string }[]) {
+  const [follow] = await db
+    .select({ source: sources.notifyNew, forum: forums.notifyNew })
+    .from(sources)
+    .innerJoin(forums, eq(forums.id, sources.forumId))
+    .where(eq(sources.id, sourceId));
+  if (!follow || (!follow.source && !follow.forum)) return;
+  const titles = new Map(entries.map((e) => [e.normalizedUrl, e.title]));
+  await db
+    .insert(sourcePushQueue)
+    .values(created.map((t) => ({ sourceId, normalizedUrl: t.normalizedUrl, title: (titles.get(t.normalizedUrl) ?? "").slice(0, 300) })))
+    .onConflictDoNothing({ target: sourcePushQueue.normalizedUrl });
 }
 
 /** Sanitized feed content of the topics just created, when it looks like the full article. */

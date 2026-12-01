@@ -71,12 +71,13 @@ Un tableau dense, style forum classique :
 - CRUD des forums (nom, ordre).
 - CRUD des sources (nom, URL, forum, actif/inactif), avec le statut de la dernière récupération et l'erreur éventuelle.
 - Bouton « Récupérer maintenant » par source.
+- Cloche « Me notifier » par source et par forum (3.6) : une notification push par source et par cycle pour les articles arrivés après l'activation (nom de la source et titre), limite horaire réglable avec synthèse, doublons fusionnés non renotifiés.
 
 ## Feuille de route
 - **v1** (fait) : auth, forums, sources RSS, worker, liste des topics, page topic, lu/non lu, notes perso, admin, Docker Compose.
 - **v2** : mode lecture (fait), fusion des doublons multi-sources (faite en 3.3), dossier rouge (non), sources Reddit (`/r/x.json`), Hacker News (API officielle), releases GitHub (`/releases.atom`), YouTube et Mastodon (RSS) (non : seul RSS / Atom est géré, ces sites en publient souvent), récupération des commentaires HN/Reddit comme réponses (non).
 - **v3** : recherche plein texte (Postgres `tsvector`, faite en 3.3), raccourcis clavier (faits en 3.5), mode sombre (fait en 2.5).
-- Ajouts hors feuille de route : listes de favoris, résumé et traduction par IA, Ma stack et notifications push, questions à la veille, briefing du matin, PWA.
+- Ajouts hors feuille de route : listes de favoris, résumé et traduction par IA, Ma stack et notifications push, notifications des sources suivies, questions à la veille, briefing du matin, PWA.
 
 ## Déploiement
 - `Dockerfile` (build Next `standalone`), `docker-compose.yml` (app, worker, db avec volume persistant, backup), `.env.example` documenté. (Aujourd'hui : image publiée par la CI sur GHCR, `APP_VERSION` dans `.env`.)

@@ -2,7 +2,8 @@
  * Feed fetching worker: every FETCH_INTERVAL_MINUTES (default 15), fetches
  * every enabled, non-paused source. Runs as its own process / container.
  * Then, every STACK_CHECK_INTERVAL_MINUTES (default 30), the Ma stack check (lib/stack/sync.ts), and
- * at every cycle its push notifications (lib/push/notify.ts).
+ * at every cycle its push notifications (lib/push/notify.ts), and those of the followed sources (lib/push/sources.ts),
+ * after the fusion of duplicates.
  *
  *   node dist/worker.js          loop forever
  *   node dist/worker.js --once   run a single cycle and exit (exit code 1 if the cycle crashed)
@@ -12,6 +13,7 @@ import { briefingBusy, purgeBriefings, runDueBriefing } from "@/lib/briefing/gen
 import { currentVapid, effectiveEnv } from "@/lib/secrets/effective";
 import { closeDb, getDb } from "@/lib/db";
 import { dispatchNotifications } from "@/lib/push/notify";
+import { dispatchSourceNotifications } from "@/lib/push/sources";
 import { checkIfDue, CHECK_INTERVAL_MIN } from "@/lib/stack/sync";
 import { mergePending } from "@/lib/merge/fusion";
 import { embedPerCycle, indexPending, refreshArticleTexts } from "@/lib/search/indexer";
@@ -49,6 +51,7 @@ async function cycle(): Promise<boolean> {
     log(`Cycle terminé : ${stats.inserted} topic(s), ${stats.notModified} inchangée(s), ${stats.failed} en erreur`);
     await stackCheck();
     await searchIndex();
+    await sourceNotify();
     // Heartbeat read by /api/health (503 after 3 intervals without a completed cycle).
     await recordCycle(getDb(), { startedAt, finishedAt: new Date(), intervalMinutes });
     return true;
@@ -88,6 +91,17 @@ async function searchIndex() {
     await mergePending(getDb(), { env, log });
   } catch (err) {
     log(`[index] Indexation en échec : ${(err as Error)?.name ?? "erreur"}`);
+  }
+}
+
+/** « Me notifier » of sources and forums (3.6): after the fusion, so that a duplicate is not notified twice. */
+async function sourceNotify() {
+  if (stopping) return;
+  try {
+    const env = await effectiveEnv(getDb());
+    await dispatchSourceNotifications(getDb(), { vapid: await currentVapid(getDb()), merging: aiConfig(env) !== null, log });
+  } catch (err) {
+    log(`[push] sources suivies en échec : ${(err as Error)?.name ?? "erreur"}`);
   }
 }
 

@@ -4,6 +4,18 @@ Une version par PR livrée : **mineure** pour une fonctionnalité, **patch** pou
 `CLAUDE.md`). Les versions 2.1.0 à 2.11.0 ont été reconstituées a posteriori à partir des PR. Les dates sont
 celles de la mise en production.
 
+## 3.6.0 — 01/12/2026
+
+- Me notifier : une cloche par source (Paramètres › Sources) et par forum (Paramètres › Forums, pour toutes ses
+  sources), désactivée par défaut. Seuls les articles arrivés après l'activation déclenchent une notification.
+- Une notification par source à chaque récupération : « Numerama » et le titre, ou « Numerama · 3 nouveaux
+  articles » et le premier titre. Un toucher ouvre le topic (ou le forum de la source s'il y en a plusieurs).
+- Un article regroupé avec un topic déjà notifié (doublon d'une autre source) ne notifie pas une deuxième fois.
+- Paramètres › Notifications : les sources et forums suivis, à couper d'un geste (ou tous à la fois, avec
+  « Annuler »), et une limite par heure (10 par défaut) au-delà de laquelle une seule notification de synthèse part.
+  Les heures calmes s'appliquent aussi.
+- Sauvegarde avant mise à jour : la commande du README crée le dossier `backups` et écrit le fichier en mode 600.
+
 ## 3.5.2 — 01/12/2026
 
 - Page d'un topic : la flèche de retour ramène à la page d'où le topic a été ouvert (« ← Briefing »,
