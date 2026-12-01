@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/layout/account-menu";
 import { buttonClass } from "@/components/ui/button";
-import { G_TARGETS, G_TIMEOUT_MS, globalAction, isTyping, ORIGIN_KEY, parseOrigin, SHORTCUTS_KEY, type Origin } from "@/lib/shortcuts";
+import { G_TARGETS, G_TIMEOUT_MS, globalAction, isTyping, SHORTCUTS_KEY, withoutPushMarker } from "@/lib/shortcuts";
+import { readOrigin, rememberOrigin, saveOrigin, topicIdOf } from "./origin";
 
 const CHANGE_EVENT = "folders-shortcuts-change";
 const FINE = "(pointer: fine)";
@@ -59,22 +60,6 @@ export function selectRow(row: HTMLElement, focus = true) {
   row.setAttribute("data-kbd-selected", "");
   if (focus) linkOf(row)?.focus({ preventScroll: true });
   row.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-}
-
-/** The list a topic is opened from: its rows, a label (« Accueil · Derniers non lus »), the topic. */
-function rememberOrigin(link: HTMLAnchorElement) {
-  const row = link.closest<HTMLElement>("[data-topic-row]");
-  if (!row) return;
-  const ids = rowsOnPage().map((r) => Number(r.dataset.topicRow)).filter((n) => n > 0);
-  // The page's h1 (« Accueil », a forum, a list), else its title.
-  const page = document.querySelector("main h1")?.textContent?.trim() || document.title.replace(/ · Folders$/, "");
-  const section = row.closest("section")?.querySelector("h2")?.textContent?.trim();
-  const origin: Origin = { path: window.location.pathname + window.location.search, label: section && section !== page ? `${page} · ${section}` : page, ids, lastId: Number(row.dataset.topicRow) };
-  try {
-    window.sessionStorage.setItem(ORIGIN_KEY, JSON.stringify(origin));
-  } catch {
-    /* no position bar then */
-  }
 }
 
 /** Sends a key to a row as if it had the focus: its own handler (3.2 accelerators: m, o, s, Maj+C, Ctrl+Entrée) acts. */
@@ -215,25 +200,42 @@ export function ShortcutsProvider() {
     return () => window.removeEventListener(OPEN_SHORTCUTS_EVENT, open);
   }, []);
 
-  // Back to a list (u, Échap, the browser's back): the last topic seen is selected again (the scroll is the browser's).
+  // Opened by a notification (« src=push », lib/pwa/service-worker.js): the marker has been read (origin.ts), it leaves
+  // the address bar, so it is neither shared nor remembered as a page of origin.
   useEffect(() => {
-    let origin: Origin | null = null;
-    try {
-      origin = parseOrigin(window.sessionStorage.getItem(ORIGIN_KEY));
-    } catch {
-      origin = null;
-    }
+    const clean = withoutPushMarker(window.location.pathname, window.location.search, window.location.hash);
+    if (clean) window.history.replaceState(window.history.state, "", clean);
+  }, [pathname]);
+
+  // Back to the page of origin (« ← Retour », u, Échap, the browser's back): the last topic seen is selected again.
+  // The browser's back restores the scroll itself; a link (the previous entry was not that page: j / k, a reload)
+  // asks for it (`restore`), once the page is tall enough (streamed lists).
+  useEffect(() => {
+    const origin = readOrigin();
     if (!origin || origin.path !== window.location.pathname + window.location.search) return;
-    const t = setTimeout(() => {
-      const row = document.querySelector<HTMLElement>(`[data-topic-row="${origin!.lastId}"]`);
+    const restore = origin.restore ? origin.scrollY : null;
+    if (origin.restore) saveOrigin({ ...origin, restore: false });
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout>;
+    const settle = () => {
+      const row = document.querySelector<HTMLElement>(`[data-topic-row="${origin.lastId}"]`);
+      // A page reached by a link may still be streaming (loading.tsx): wait for it, 2 s at most (a topic read may
+      // have left a list of unread ones for good).
+      const short = restore !== null && document.documentElement.scrollHeight - window.innerHeight < restore;
+      if ((short || !row) && tries++ < 40) {
+        t = setTimeout(settle, 50);
+        return;
+      }
+      if (restore !== null) window.scrollTo(0, restore);
       if (row) {
         selectedRow()?.removeAttribute("data-kbd-selected");
         row.setAttribute("data-kbd-selected", "");
-        // Back on the list: the last topic seen in view (the browser's back also restores the scroll).
+        // Back on the list: the last topic seen in view.
         const r = row.getBoundingClientRect();
         if (r.top < 80 || r.bottom > window.innerHeight) row.scrollIntoView({ block: "center" });
       }
-    }, 0);
+    };
+    t = setTimeout(settle, 0);
     return () => clearTimeout(t);
   }, [pathname]);
 
@@ -246,10 +248,11 @@ export function ShortcutsProvider() {
       const row = (e.target as Element | null)?.closest?.<HTMLElement>("[data-topic-row]");
       if (row) selectRow(row, false);
     };
-    // A topic opened from a list (click, Entrée): its list is remembered for the topic page.
+    // A topic opened from a page (click, Entrée): the page is remembered for the topic's « ← Retour ».
     const onClick = (e: MouseEvent) => {
-      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[data-topic-link]");
-      if (link) rememberOrigin(link);
+      const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[href]");
+      const id = link ? topicIdOf(link) : null;
+      if (link && id) rememberOrigin(id, link);
     };
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerdown", onDown);

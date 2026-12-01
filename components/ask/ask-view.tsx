@@ -38,6 +38,27 @@ type State =
 
 type Snapshot = Extract<State, { sources: Source[] }>;
 
+const LAST_ANSWER_KEY = "folders-ask-last";
+type LastAnswer = { key: string; state: Snapshot; historyId: number | null; feedback: "utile" | "pas-utile" | null };
+
+function readLastAnswer(key: string): LastAnswer | null {
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(LAST_ANSWER_KEY) ?? "null") as LastAnswer | null;
+    if (!v || v.key !== key || typeof v.state?.step !== "string" || !Array.isArray(v.state.sources) || !Array.isArray(v.state.also)) return null;
+    return { key, state: v.state, historyId: typeof v.historyId === "number" ? v.historyId : null, feedback: v.feedback === "utile" || v.feedback === "pas-utile" ? v.feedback : null };
+  } catch {
+    return null;
+  }
+}
+
+function saveLastAnswer(v: LastAnswer) {
+  try {
+    window.sessionStorage.setItem(LAST_ANSWER_KEY, JSON.stringify(v));
+  } catch {
+    /* private mode or full: asked again on return */
+  }
+}
+
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -121,6 +142,22 @@ export function AskView({ q, scope, go, forums }: { q: string; scope: AskScope; 
     void start();
     return () => abort.current?.abort();
   }, [go, q, start]);
+
+  // Back from a source (« ← Demande à ta veille » of the topic): the last answer of this question and scope comes
+  // back as it was, without asking again (sessionStorage, this tab only). Never with go=1: that asks again.
+  const askKey = `${q}|${scope.period}|${scope.forums.join(",")}`;
+  useEffect(() => {
+    if (go) return;
+    const saved = readLastAnswer(askKey);
+    if (!saved) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- restores the answer kept in sessionStorage
+    setState(saved.state);
+    setHistoryId(saved.historyId);
+    setFeedback(saved.feedback);
+  }, [askKey, go]);
+  useEffect(() => {
+    if (state.step === "done" || state.step === "stopped" || state.step === "empty" || state.step === "error") saveLastAnswer({ key: askKey, state, historyId, feedback });
+  }, [askKey, state, historyId, feedback]);
 
   const changeScope = (next: AskScope) => router.push(askHref(q, next, true));
 

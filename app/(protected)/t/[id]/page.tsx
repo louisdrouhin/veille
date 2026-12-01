@@ -2,12 +2,12 @@ import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageNav } from "@/components/layout/page-nav";
 import { AddNoteForm } from "@/components/thread/add-note-form";
 import { Post } from "@/components/thread/post";
 import { RelatedTopics } from "@/components/thread/related-topics";
 import { RepriseMenu } from "@/components/thread/reprise";
 import { SourcesBlock, type SourceLine } from "@/components/thread/sources-block";
+import { TopicNav } from "@/components/shortcuts/topic-nav";
 import { TopicShortcuts } from "@/components/shortcuts/topic-shortcuts";
 import { MarkTopicRead } from "@/components/topic/mark-topic-read";
 import { ArticleFetchedAt, TopicArticle, TopicArticleSkeleton } from "@/components/thread/topic-article";
@@ -79,10 +79,7 @@ export default async function TopicPage({ params }: Props) {
   return (
     <>
       <MarkTopicRead topicId={topic.id} />
-      <PageNav
-        items={[{ label: forum.name, href: `/f/${forum.slug}` }, { label: topic.title }]}
-        back={{ href: `/f/${forum.slug}`, mode: "parent" }}
-      />
+      <TopicNav topicId={topic.id} title={topic.title} forum={{ name: forum.name, slug: forum.slug }} />
       <TopicShortcuts topicId={topic.id} url={topic.url} forumSlug={forum.slug} />
 
       <div className={merged ? "md:grid md:grid-cols-[minmax(0,1fr)_300px] md:items-start md:gap-4" : ""}>

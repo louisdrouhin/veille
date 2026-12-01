@@ -29,7 +29,9 @@ export type BackMode =
   /** Go back only when the previous page is the parent itself (e.g. topic → forum list). */
   | "parent"
   /** Go back to whatever in-app page came before (admin, account, forms). */
-  | "any";
+  | "any"
+  /** Go back only when the previous page is exactly `parentHref`, query included (a topic's page of origin). */
+  | "exact";
 
 /**
  * Decides what "back" does: "history" (router.back()) or "link" (navigate to
@@ -48,6 +50,7 @@ export function backAction(
   const path = (u: string) => new URL(u, "http://x").pathname;
   if (now && path(prev) === path(now)) return "link";
   if (mode === "any") return "history";
+  if (mode === "exact") return prev === parentHref ? "history" : "link";
   return path(prev) === path(parentHref) ? "history" : "link";
 }
 

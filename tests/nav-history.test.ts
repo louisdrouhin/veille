@@ -21,6 +21,17 @@ describe("recordNavigation", () => {
 });
 
 describe("backAction", () => {
+  it("exact (a topic's page of origin): history only when the previous entry is that very page, query included", () => {
+    expect(backAction("/briefing", "exact", "/briefing", "/t/42")).toBe("history");
+    expect(backAction("/recherche?q=rust", "exact", "/recherche?q=rust", "/t/42")).toBe("history");
+    expect(backAction("/recherche?q=rust", "exact", "/recherche?q=go", "/t/42")).toBe("link");
+    // Reached with j / k: the previous entry is another topic.
+    expect(backAction("/f/securite", "exact", "/t/41", "/t/42")).toBe("link");
+    // Opened directly, or reloaded: no in-app history.
+    expect(backAction("/briefing", "exact", null, "/t/42")).toBe("link");
+  });
+
+
   it("opened directly (no in-app history): link to the parent", () => {
     expect(backAction("/f/securite", "parent", null, "/t/42")).toBe("link");
     expect(backAction("/", "any", null, "/admin")).toBe("link");
