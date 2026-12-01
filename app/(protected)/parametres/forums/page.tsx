@@ -34,6 +34,7 @@ export default async function ForumsSettingsPage() {
     sourceCount: sourcesBy.get(f.id) ?? 0,
     topicCount: topicsBy.get(f.id) ?? 0,
     unreadCount: unreadBy.get(f.id) ?? 0,
+    notifyNew: f.notifyNew,
   }));
   return (
     <SettingsPage page="forums" title="Forums" description="Les forums de ta veille, dans l'ordre de l'accueil. Une source appartient toujours à un forum.">

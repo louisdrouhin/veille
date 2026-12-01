@@ -1,12 +1,14 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { getDb } from "@/lib/db";
-import { NOTIFY_THRESHOLDS, notificationSettings, pushSubscriptions, type NotifyThreshold } from "@/lib/db/schema";
+import { forums, NOTIFY_THRESHOLDS, notificationSettings, pushSubscriptions, sources, type NotifyThreshold } from "@/lib/db/schema";
 import { currentVapid } from "@/lib/secrets/effective";
 import { areValidKeys, isAllowedEndpoint } from "@/lib/push/endpoint";
 import { DEFAULT_SETTINGS } from "@/lib/push/notify";
+import { SOURCE_LIMIT_MAX, SOURCE_LIMIT_MIN } from "@/lib/push/source-limits";
 import { sendPush } from "@/lib/push/webpush";
 import { requireSession } from "@/lib/session";
 
@@ -75,7 +77,10 @@ export type SettingsInput = Partial<{
   quietTo: string;
   discreetHomelab: boolean;
   discreetWork: boolean;
+  /** Followed sources (3.6): notifications per sliding hour, 1 to 60. */
+  sourceHourlyLimit: number;
 }>;
+
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -92,6 +97,11 @@ export async function updateNotificationSettingsAction(input: SettingsInput): Pr
       set[k] = input[k];
     }
   }
+  if (input.sourceHourlyLimit !== undefined) {
+    const n = input.sourceHourlyLimit;
+    if (!Number.isInteger(n) || n < SOURCE_LIMIT_MIN || n > SOURCE_LIMIT_MAX) return { ok: false, error: `Limite invalide (${SOURCE_LIMIT_MIN} à ${SOURCE_LIMIT_MAX} par heure).` };
+    set.sourceHourlyLimit = n;
+  }
   for (const k of ["quietFrom", "quietTo"] as const) {
     if (input[k] !== undefined) {
       if (typeof input[k] !== "string" || !TIME.test(input[k])) return { ok: false, error: "Heure invalide (HH:MM)." };
@@ -102,5 +112,47 @@ export async function updateNotificationSettingsAction(input: SettingsInput): Pr
     .insert(notificationSettings)
     .values({ ...DEFAULT_SETTINGS, ...set })
     .onConflictDoUpdate({ target: notificationSettings.id, set });
+  return { ok: true };
+}
+
+/** « Sources suivies » (3.6): switches a followed source or forum off (or back on, to undo). */
+export async function setFollowAction(input: { kind: unknown; id: unknown; on: unknown }): Promise<Result> {
+  await requireSession();
+  const id = input.id;
+  if ((input.kind !== "source" && input.kind !== "forum") || typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0 || typeof input.on !== "boolean")
+    return { ok: false, error: "Réglage invalide." };
+  const db = getDb();
+  const rows =
+    input.kind === "source"
+      ? await db.update(sources).set({ notifyNew: input.on }).where(eq(sources.id, id)).returning({ id: sources.id })
+      : await db.update(forums).set({ notifyNew: input.on }).where(eq(forums.id, id)).returning({ id: forums.id });
+  // No revalidation: the row stays in the list, switched off, so that it can be switched back (the pages of
+  // Paramètres are rendered for each request).
+  if (!rows.length) return { ok: false, error: input.kind === "source" ? "Source introuvable." : "Forum introuvable." };
+  return { ok: true };
+}
+
+/** « Tout couper »: no followed source nor forum any more. Returns what was on, for « Annuler ». */
+export async function unfollowAllAction(): Promise<Result<{ sources: number[]; forums: number[] }>> {
+  await requireSession();
+  const db = getDb();
+  const s = await db.update(sources).set({ notifyNew: false }).where(eq(sources.notifyNew, true)).returning({ id: sources.id });
+  const f = await db.update(forums).set({ notifyNew: false }).where(eq(forums.notifyNew, true)).returning({ id: forums.id });
+  revalidatePath("/parametres/sources");
+  revalidatePath("/parametres/forums");
+  return { ok: true, sources: s.map((r) => r.id), forums: f.map((r) => r.id) };
+}
+
+/** « Annuler » after « Tout couper »: those sources and forums followed again. */
+export async function refollowAction(input: { sources: unknown; forums: unknown }): Promise<Result> {
+  await requireSession();
+  const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isSafeInteger(x) && x > 0).slice(0, 1000) : []);
+  const s = ids(input.sources);
+  const f = ids(input.forums);
+  const db = getDb();
+  if (s.length) await db.update(sources).set({ notifyNew: true }).where(inArray(sources.id, s));
+  if (f.length) await db.update(forums).set({ notifyNew: true }).where(inArray(forums.id, f));
+  revalidatePath("/parametres/sources");
+  revalidatePath("/parametres/forums");
   return { ok: true };
 }

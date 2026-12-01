@@ -37,6 +37,8 @@ export const forums = pgTable("forums", {
   position: integer("position").notNull().default(0),
   description: text("description").notNull().default(""),
   icon: text("icon", { enum: FORUM_ICONS }).notNull().default("news"),
+  /** « Me notifier » of the forum (3.6): every source of the forum, present and future, notifies its new articles. */
+  notifyNew: boolean("notify_new").notNull().default(false),
 });
 
 export const sources = pgTable(
@@ -59,6 +61,8 @@ export const sources = pgTable(
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
     /** Set for 1 h after 3 consecutive failures; the worker skips the source until then. */
     pausedUntil: tsz("paused_until"),
+    /** « Me notifier » (3.6): a push for each article that arrives while it is on (never the ones before). */
+    notifyNew: boolean("notify_new").notNull().default(false),
   },
   (t) => [index("sources_forum_idx").on(t.forumId)],
 );
@@ -619,10 +623,44 @@ export const notificationSettings = pgTable(
     /** « Notifications discrètes »: generic title and body, per context (on for Travail by default). */
     discreetHomelab: boolean("discreet_homelab").notNull().default(false),
     discreetWork: boolean("discreet_work").notNull().default(true),
+    /** Notifications of followed sources per sliding hour (3.6); beyond it, one summary. */
+    sourceHourlyLimit: integer("source_hourly_limit").notNull().default(10),
   },
   (t) => [
     check("notification_settings_singleton", sql`${t.id} = 1`),
     check("notification_settings_threshold_check", sql`${t.threshold} in ('critical', 'high', 'medium', 'all')`),
+    check("notification_settings_source_limit_check", sql`${t.sourceHourlyLimit} between 1 and 60`),
+  ],
+);
+
+export const SOURCE_PUSH_STATES = ["pending", "sent", "grouped", "skipped"] as const;
+export type SourcePushState = (typeof SOURCE_PUSH_STATES)[number];
+
+/**
+ * Articles of followed sources waiting for their notification (3.6, lib/push/sources.ts). A row is made when the
+ * article arrives (lib/feeds/fetch-source.ts), only while « Me notifier » is on: no backlog. Keyed by the article's
+ * URL, which survives a merge (the topic becomes a reprise with the same URL). `pending` until the next worker pass
+ * after the merge check; then `sent` (in a notification), `grouped` (beyond the hourly limit: in a summary, or
+ * silently after one) or `skipped` (no longer followed, a duplicate of a topic already notified, no keys).
+ * `topicId`: where the article was when it was handled (a merged duplicate is recognized by it). Purged after 30 days.
+ */
+export const sourcePushQueue = pgTable(
+  "source_push_queue",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: integer("source_id")
+      .notNull()
+      .references(() => sources.id, { onDelete: "cascade" }),
+    normalizedUrl: text("normalized_url").notNull().unique(),
+    title: text("title").notNull(),
+    createdAt: tsz("created_at").notNull().defaultNow(),
+    state: text("state", { enum: SOURCE_PUSH_STATES }).notNull().default("pending"),
+    topicId: integer("topic_id"),
+    handledAt: tsz("handled_at"),
+  },
+  (t) => [
+    index("source_push_queue_state_idx").on(t.state, t.handledAt),
+    check("source_push_queue_state_check", sql`${t.state} in ('pending', 'sent', 'grouped', 'skipped')`),
   ],
 );
 

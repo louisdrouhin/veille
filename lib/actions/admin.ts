@@ -127,6 +127,19 @@ export async function moveForum(forumId: number, direction: "up" | "down"): Prom
   await reorderForums(ids);
 }
 
+/** « Me notifier » of a forum (3.6): every source of it, present and future, notifies its new articles. */
+export async function setForumNotify(formData: FormData) {
+  return adminAction("#forums", async () => {
+    const forumId = id(formData.get("id"));
+    const on = formData.get("on") === "true";
+    const [row] = await getDb().update(forums).set({ notifyNew: on }).where(eq(forums.id, forumId)).returning({ name: forums.name });
+    if (!row) throw new ActionError("Forum introuvable.");
+    return on
+      ? { title: "Notifications activées :", msg: `toutes les sources de ${row.name}`, ctx: "Seuls les prochains articles déclencheront une notification." }
+      : { title: "Notifications coupées :", msg: row.name };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Sources
 // ---------------------------------------------------------------------------
@@ -182,6 +195,19 @@ export async function setSourceEnabled(formData: FormData) {
       .returning({ name: sources.name });
     if (!row) throw new ActionError("Source introuvable.");
     return { title: enabled ? "Source activée :" : "Source désactivée :", msg: row.name };
+  });
+}
+
+/** « Me notifier » of a source (3.6): only the articles that arrive from now on (lib/push/sources.ts). */
+export async function setSourceNotify(formData: FormData) {
+  return adminAction("#sources", async () => {
+    const sourceId = id(formData.get("id"));
+    const on = formData.get("on") === "true";
+    const [row] = await getDb().update(sources).set({ notifyNew: on }).where(eq(sources.id, sourceId)).returning({ name: sources.name });
+    if (!row) throw new ActionError("Source introuvable.");
+    return on
+      ? { title: "Notifications activées :", msg: row.name, ctx: "Seuls les prochains articles déclencheront une notification." }
+      : { title: "Notifications coupées :", msg: row.name };
   });
 }
 

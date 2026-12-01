@@ -9,14 +9,15 @@ import { TableHead } from "@/components/ui/table-head";
 import { FORUM_BADGE } from "@/components/topic/topic-grid";
 import { createSource, fetchSourceNow, setSourceEnabled, updateSource } from "@/lib/actions/admin";
 import type { Forum, Source } from "@/lib/db/schema";
+import { NotifyBell } from "./notify-bell";
 import { SourceDeleteButton } from "./source-delete-button";
 import { SourceStatusBadge, sourceStatus } from "./source-status-badge";
 
-const GRID = "grid-cols-[minmax(0,1fr)_128px_168px_104px_136px]";
+const GRID = "grid-cols-[minmax(0,1fr)_128px_168px_104px_168px]";
 const FIELD = "h-9 w-full rounded-sm border border-line-strong bg-surface px-2.5 text-base font-normal text-fg max-md:h-11 max-md:text-[16px]";
 const LABEL = "flex min-w-0 flex-col gap-1 text-xs font-semibold text-fg-muted";
 
-export type AdminSource = Source & { forumName: string };
+export type AdminSource = Source & { forumName: string; forumNotify?: boolean };
 
 export function SourcesPanel({
   sources,
@@ -154,10 +155,11 @@ function SourceCard({ source: s, now }: { source: AdminSource; now: Date }) {
   );
 }
 
-/** Activate / deactivate, edit, delete: 44 px icon buttons on mobile, 32 px in the table. */
+/** Me notifier (3.6), activate / deactivate, edit, delete: 44 px icon buttons on mobile, 32 px in the table. */
 function SourceActions({ source: s }: { source: AdminSource }) {
   return (
     <>
+      <NotifyBell kind="source" id={s.id} name={s.name} on={s.notifyNew} viaForum={s.forumNotify ? s.forumName : null} />
       <form action={setSourceEnabled}>
         <input type="hidden" name="id" value={s.id} />
         <input type="hidden" name="enabled" value={s.enabled ? "false" : "true"} />

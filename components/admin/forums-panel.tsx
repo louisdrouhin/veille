@@ -20,6 +20,7 @@ import { IconArrowDown, IconArrowUp, IconGrip, IconMore, IconPencil, IconPlus, I
 import { Panel } from "@/components/ui/panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { NotifyBell } from "./notify-bell";
 import { createForum, deleteForum, moveForum, reorderForums, updateForum } from "@/lib/actions/admin";
 import { FORUM_ICONS, type ForumIconName } from "@/lib/db/schema";
 import { plural } from "@/lib/format-date";
@@ -34,6 +35,8 @@ export type AdminForum = {
   topicCount: number;
   /** Unread topics (Paramètres › Forums, in accent). */
   unreadCount?: number;
+  /** « Me notifier » for every source of the forum (3.6). */
+  notifyNew?: boolean;
 };
 
 const FIELD = "h-9 w-full rounded-sm border border-line-strong bg-surface px-2.5 text-base font-normal text-fg max-md:h-11 max-md:text-[16px]";
@@ -229,6 +232,7 @@ function ForumItem({
           </p>
         </div>
         <div className="flex shrink-0 items-center">
+          <NotifyBell kind="forum" id={forum.id} name={forum.name} on={!!forum.notifyNew} className="size-7.5 max-md:size-11" />
           <Button
             variant="ghost-icon"
             className="size-7.5 max-md:size-11"

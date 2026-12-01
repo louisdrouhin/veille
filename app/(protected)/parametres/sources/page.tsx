@@ -22,13 +22,13 @@ export default async function SourcesSettingsPage({ searchParams }: Props) {
   const [forumRows, sourceRows] = await Promise.all([
     db.select().from(forums).orderBy(asc(forums.position), asc(forums.name)),
     db
-      .select({ source: sources, forumName: forums.name })
+      .select({ source: sources, forumName: forums.name, forumNotify: forums.notifyNew })
       .from(sources)
       .innerJoin(forums, eq(forums.id, sources.forumId))
       .orderBy(asc(forums.position), asc(forums.name), asc(sources.name)),
   ]);
   const now = new Date();
-  const all = sourceRows.map(({ source, forumName }) => ({ ...source, forumName }));
+  const all = sourceRows.map(({ source, forumName, forumNotify }) => ({ ...source, forumName, forumNotify }));
   const editId = typeof query.edit === "string" ? Number(query.edit) : NaN;
   const filter = parseSourceFilter(query.filtre);
   const errors = all.filter((s) => sourceStatus(s, now) === "error");

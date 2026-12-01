@@ -32,6 +32,8 @@ Pour se remettre à niveau : `README.md`, `docs/SPEC.md`, `docs/design/` (`READM
 - **Flux** : branche → PR → CI verte (y compris CodeQL et le scan Trivy de l'image) → merge en squash →
   suppression de la branche → si la version a changé, la CI publie l'image sur GHCR et la Release `vX.Y.Z`
   (`.github/workflows/release.yml`) → déploiement de cette version (`APP_VERSION`) → vérification de `/api/health`.
+  Avant une migration : `pg_dump` en sous-shell `(umask 077 && mkdir -p backups && …)`, les sauvegardes restent en 600
+  (README, « Mise à jour et retour arrière »).
 - **Version majeure** : branche d'intégration `release/X.0` ; chaque PR du lot y va (CI et CodeQL tournent sur les PR
   vers `release/**`), sans montée de version ; à la fin, une seule PR `release/X.0` → `master` qui passe en X.0.0
   avec l'entrée CHANGELOG.

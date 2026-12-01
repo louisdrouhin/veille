@@ -469,10 +469,11 @@ Le healthcheck Docker de `app` utilise `/api/health/app`, qui ne vérifie que la
 ### Mise à jour et retour arrière
 
 1. Lire les notes de la [Release](https://github.com/louisdrouhin/veille/releases).
-2. Si la version contient une migration (nouveau fichier dans `drizzle/`), faire d'abord une sauvegarde :
+2. Si la version contient une migration (nouveau fichier dans `drizzle/`), faire d'abord une sauvegarde, lisible
+   par toi seul (mode 600, comme celles du service `backup`) :
 
    ```sh
-   docker compose exec -T db pg_dump -U veille -d veille -Fc > backups/avant-X.Y.Z.dump
+   (umask 077 && mkdir -p backups && docker compose exec -T db pg_dump -U veille -d veille -Fc > backups/avant-X.Y.Z.dump)
    ```
 
 3. `git pull`, pour avoir le fichier compose à jour.

@@ -352,6 +352,17 @@ describe("service worker — push notifications (Ma stack)", () => {
     ]);
   });
 
+  it("a followed source (3.6) opens its topic, its forum or the home page, rebuilt; nothing else under /t/ or /f/", async () => {
+    for (const url of ["/t/42", "/f/dev-web", "/", "/t/0", "/t/42/../../admin", "/t/42?x=//evil", "/f/Dev_Web", "/f/a/b", "/f/../admin", "//evil.example/t/1"])
+      await sw.notificationClick({ url });
+    expect(sw.self.clients.opened).toEqual([
+      `${ORIGIN}/t/42?src=push`,
+      `${ORIGIN}/f/dev-web?src=push`,
+      `${ORIGIN}/?src=push`,
+      ...Array(7).fill(`${ORIGIN}/stack/alertes?src=push`),
+    ]);
+  });
+
   it("« src=push » marks every page opened by a tap, kept with the page's own query (3.5.2)", async () => {
     await sw.notificationClick({ url: "/stack/alertes?etat=ouvertes" });
     await sw.notificationClick({ url: "/stack/alertes?src=autre" });

@@ -16,6 +16,7 @@ import { alerts, notificationSettings, products, pushSubscriptions, stackItems, 
 import { SEVERITY_LABEL, SEVERITY_ORDER, severityCounts } from "@/lib/stack/labels";
 import { nearestFix } from "@/lib/stack/versions";
 import type { Resolver } from "@/lib/net/safe-fetch";
+import { SOURCE_LIMIT_DEFAULT } from "./source-limits";
 import { sendPush, type PushResult, type Vapid } from "./webpush";
 
 export type NotificationSettings = typeof notificationSettings.$inferSelect;
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   quietTo: "07:30:00",
   discreetHomelab: false,
   discreetWork: true,
+  sourceHourlyLimit: SOURCE_LIMIT_DEFAULT,
 };
 
 export async function getNotificationSettings(db: Db): Promise<NotificationSettings> {
@@ -129,6 +131,17 @@ export async function sendToAll(db: Db, payload: PushPayload, deps: DispatchDeps
   return { ok, removed, devices: subs.length };
 }
 
+/** The app badge of every notification: the alerts of Ma stack still to handle. */
+export async function openAlertCount(db: Db): Promise<number> {
+  return (
+    await db
+      .select({ id: alerts.id })
+      .from(alerts)
+      .innerJoin(stackItems, eq(stackItems.id, alerts.stackItemId))
+      .where(and(inArray(alerts.state, ["new", "seen"]), isNull(stackItems.removedAt)))
+  ).length;
+}
+
 export async function dispatchNotifications(db: Db, deps: DispatchDeps): Promise<DispatchResult> {
   const now = deps.now ?? new Date();
   const s = await getNotificationSettings(db);
@@ -184,13 +197,7 @@ export async function dispatchNotifications(db: Db, deps: DispatchDeps): Promise
     return result;
   }
   // Without keys or devices nothing is sent, and nothing piles up for later either.
-  const open = (
-    await db
-      .select({ id: alerts.id })
-      .from(alerts)
-      .innerJoin(stackItems, eq(stackItems.id, alerts.stackItemId))
-      .where(and(inArray(alerts.state, ["new", "seen"]), isNull(stackItems.removedAt)))
-  ).length;
+  const open = await openAlertCount(db);
   const sorted = [...wanted].sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity));
   const sent = await sendToAll(db, buildPayload(sorted, s, open), deps);
   for (const a of wanted) {
