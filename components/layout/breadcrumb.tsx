@@ -21,7 +21,9 @@ export function Breadcrumb({ items, className = "mb-3" }: { items: { label: stri
                     {item.label}
                   </span>
                 ) : (
-                  <Link href={item.href!}>{item.label}</Link>
+                  <Link href={item.href!} prefetch={false}>
+                    {item.label}
+                  </Link>
                 )}
               </li>
             </Fragment>

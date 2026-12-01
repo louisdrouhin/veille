@@ -15,16 +15,30 @@ const CLASS =
  * (keeps its page and scroll position), otherwise a plain link to `href`.
  * Keyboard: Escape or "u" go up one level the same way.
  */
-export function BackButton({ href, mode = "parent", label = "Retour" }: { href: string; mode?: BackMode; label?: string }) {
+export function BackButton({
+  href,
+  mode = "parent",
+  label = "Retour",
+  onLink,
+}: {
+  href: string;
+  mode?: BackMode;
+  label?: string;
+  /** Called before going to `href` by a link (no history to go back to). */
+  onLink?: () => void;
+}) {
   const router = useRouter();
 
-  function goBack(event?: { preventDefault(): void }) {
+  function goBack(event?: React.MouseEvent) {
+    // Ctrl / ⌘ / Maj / middle click: a new tab or window, left to the browser.
+    if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)) return;
     if (backAction(href, mode) === "history") {
       event?.preventDefault();
       router.back();
-    } else if (!event) {
-      router.push(href);
+      return;
     }
+    onLink?.();
+    if (!event) router.push(href);
     // Click without history: the <Link> navigates to href itself.
   }
 
@@ -40,9 +54,9 @@ export function BackButton({ href, mode = "parent", label = "Retour" }: { href: 
   });
 
   return (
-    <Link href={href} onClick={(e) => goBack(e)} className={CLASS} aria-keyshortcuts="Escape u" title="Retour (Échap ou U)">
+    <Link href={href} prefetch={false} onClick={(e) => goBack(e)} className={CLASS} aria-keyshortcuts="Escape u" title={`${label === "Retour" ? "Retour" : `Retour : ${label}`} (Échap ou U)`}>
       <IconArrowLeft size={14} />
-      {label}
+      <span className="max-w-[40vw] truncate">{label}</span>
     </Link>
   );
 }

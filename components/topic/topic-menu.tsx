@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { ListPickerContent, type PickerStatus } from "@/components/lists/list-picker-content";
 import { ListPickerPopover, POPOVER_WIDTH } from "@/components/lists/list-picker-popover";
 import { ListSwatch } from "@/components/lists/list-swatch";
+import { rememberOrigin } from "@/components/shortcuts/origin";
 import { savedStateOf, useSavedCount, type SavedState } from "@/components/lists/saved-state";
 import { Star } from "@/components/lists/star";
 import { useSavedLists } from "@/components/lists/use-saved-lists";
@@ -146,7 +147,10 @@ export function TopicMenuProvider({ children }: { children: React.ReactNode }) {
 
   const actions = useMemo(
     () => ({
-      open: (r: MenuRequest) => router.push(`/t/${r.topic.id}`),
+      open: (r: MenuRequest) => {
+        rememberOrigin(r.topic.id, r.row);
+        router.push(`/t/${r.topic.id}`);
+      },
       newTab: (r: MenuRequest) => void window.open(`/t/${r.topic.id}`, "_blank", "noopener"),
       article: (r: MenuRequest) => {
         if (r.topic.url) window.open(r.topic.url, "_blank", "noopener,noreferrer");

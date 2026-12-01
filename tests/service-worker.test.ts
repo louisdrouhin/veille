@@ -334,22 +334,29 @@ describe("service worker — push notifications (Ma stack)", () => {
     sw.self.clients.windows.push({ url: `${ORIGIN}/`, focused: false });
     const n = await sw.notificationClick({ url: "/stack/alertes/3" });
     expect(n.closed).toBe(true);
-    expect(sw.self.clients.windows[0]).toMatchObject({ focused: true, navigatedTo: `${ORIGIN}/stack/alertes/3` });
+    expect(sw.self.clients.windows[0]).toMatchObject({ focused: true, navigatedTo: `${ORIGIN}/stack/alertes/3?src=push` });
     sw.self.clients.windows.length = 0;
     for (const url of ["//evil.example/x", "https://evil.example/", "/admin", "/stack\\..\\admin", "/stack/../admin"]) await sw.notificationClick({ url });
-    expect(sw.self.clients.opened).toEqual(Array(5).fill(`${ORIGIN}/stack/alertes`));
+    expect(sw.self.clients.opened).toEqual(Array(5).fill(`${ORIGIN}/stack/alertes?src=push`));
   });
 
   it("a notification can open a settings page (3.5), rebuilt from its key; the old /compte/notifications still works", async () => {
     for (const url of ["/parametres/notifications", "/parametres/briefing", "/compte/notifications", "/parametres/../admin", "/parametres/notifications?x=//evil", "/parametres/Notif"]) await sw.notificationClick({ url });
     expect(sw.self.clients.opened).toEqual([
-      `${ORIGIN}/parametres/notifications`,
-      `${ORIGIN}/parametres/briefing`,
-      `${ORIGIN}/compte/notifications`,
-      `${ORIGIN}/stack/alertes`,
-      `${ORIGIN}/stack/alertes`,
-      `${ORIGIN}/stack/alertes`,
+      `${ORIGIN}/parametres/notifications?src=push`,
+      `${ORIGIN}/parametres/briefing?src=push`,
+      `${ORIGIN}/compte/notifications?src=push`,
+      `${ORIGIN}/stack/alertes?src=push`,
+      `${ORIGIN}/stack/alertes?src=push`,
+      `${ORIGIN}/stack/alertes?src=push`,
     ]);
+  });
+
+  it("« src=push » marks every page opened by a tap, kept with the page's own query (3.5.2)", async () => {
+    await sw.notificationClick({ url: "/stack/alertes?etat=ouvertes" });
+    await sw.notificationClick({ url: "/stack/alertes?src=autre" });
+    await sw.notificationClick(undefined);
+    expect(sw.self.clients.opened).toEqual([`${ORIGIN}/stack/alertes?etat=ouvertes&src=push`, `${ORIGIN}/stack/alertes?src=push`, `${ORIGIN}/stack/alertes?src=push`]);
   });
 
   it("the morning briefing's notification opens /briefing/AAAA-MM-JJ, rebuilt from a strictly valid date", async () => {
@@ -359,13 +366,13 @@ describe("service worker — push notifications (Ma stack)", () => {
     for (const url of ["/briefing/2026-02-30", "/briefing/2026-11-26/../../admin", "/briefing/2026-11-26?x=//evil.example", "/briefing\\..\\admin"]) await sw.notificationClick({ url });
     await sw.notificationClick({ url: "/briefing/historique" });
     expect(sw.self.clients.opened).toEqual([
-      `${ORIGIN}/briefing/2026-11-26`,
-      `${ORIGIN}/briefing`,
-      `${ORIGIN}/briefing`,
-      `${ORIGIN}/briefing/2026-11-26`,
+      `${ORIGIN}/briefing/2026-11-26?src=push`,
+      `${ORIGIN}/briefing?src=push`,
+      `${ORIGIN}/briefing?src=push`,
+      `${ORIGIN}/briefing/2026-11-26?src=push`,
       // A backslash is not a briefing path: the default page of the notifications.
-      `${ORIGIN}/stack/alertes`,
-      `${ORIGIN}/briefing/historique`,
+      `${ORIGIN}/stack/alertes?src=push`,
+      `${ORIGIN}/briefing/historique?src=push`,
     ]);
   });
 });

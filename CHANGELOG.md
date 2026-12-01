@@ -4,6 +4,15 @@ Une version par PR livrée : **mineure** pour une fonctionnalité, **patch** pou
 `CLAUDE.md`). Les versions 2.1.0 à 2.11.0 ont été reconstituées a posteriori à partir des PR. Les dates sont
 celles de la mise en production.
 
+## 3.5.2 — 01/12/2026
+
+- Page d'un topic : la flèche de retour ramène à la page d'où le topic a été ouvert (« ← Briefing »,
+  « ← Recherche », « ← Demande à ta veille », une liste, Ma stack…) et non plus toujours à son forum ; le fil d'Ariane
+  suit. Au retour, la page reprend sa position de défilement et le dernier topic consulté y est sélectionné ; sur
+  « Demande à ta veille », la réponse est toujours là (sans nouvelle demande à Gemini).
+- Ouvert depuis une notification, un favori ou un lien collé, un topic ramène toujours à son forum. Les
+  notifications marquent désormais la page qu'elles ouvrent (`?src=push`, retiré aussitôt de l'adresse).
+
 ## 3.5.1 — 27/11/2026
 
 - Thème : la page Apparence suit aussitôt un changement fait depuis le menu du compte (et inversement), sans recharger.
